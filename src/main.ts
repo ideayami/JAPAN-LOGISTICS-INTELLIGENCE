@@ -33,6 +33,11 @@ app.innerHTML = `
         <a href="#/regions">地域別</a>
         <a href="#/register">事業者登録</a>
         <a href="#/requests">輸送依頼</a>
+        <a href="#/warehouses">倉庫・施設</a>
+        <a href="#/routes">ルート比較</a>
+        <a href="#/infrastructure">港湾・空港・鉄道</a>
+        <a href="#/disaster">災害時物流</a>
+        <a href="#/ai">AI物流案内</a>
         <a href="#/sources">データソース</a>
         <a href="#/about">運用方針</a>
       </nav>
@@ -80,6 +85,11 @@ function renderHome(): void {
     ['地域別物流情報', '47都道府県の物流情報', '#/regions'],
     ['事業者プロフィール登録', '輸送手段・倉庫を登録（このブラウザ内）', '#/register'],
     ['輸送依頼・共同配送募集', '輸送・倉庫利用の募集を登録', '#/requests'],
+    ['倉庫・物流施設検索', '一般・冷蔵・冷凍・定温倉庫', '#/warehouses'],
+    ['輸送ルート比較', 'トラック・鉄道・海上・航空・複合輸送', '#/routes'],
+    ['港湾・空港・鉄道貨物', '物流インフラ情報', '#/infrastructure'],
+    ['災害時物流情報', '公式発表と代替輸送の案内', '#/disaster'],
+    ['AI物流案内', '輸送計画・倉庫・共同配送の候補整理', '#/ai'],
     ['データソース', '公的情報源と利用条件', '#/sources'],
   ];
   for (const [title, text, href] of cards) {
@@ -240,6 +250,78 @@ function renderRequests(): void {
   root.replaceChildren(page);
 }
 
+
+const WAREHOUSES = ['一般倉庫','冷蔵倉庫','冷凍倉庫','危険物倉庫','定温倉庫','自動倉庫','物流センター','配送センター','クロスドック施設','コンテナターミナル','貨物駅','港湾物流施設','空港貨物施設'];
+function renderWarehouses(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '倉庫・物流施設検索'), notice(),
+    el('p', '', '空きスペースは常時最新とは限らないため、情報更新日時と事業者への確認が必要であることを明示します。公的データの自動取得は利用条件確認後に段階実装します。'));
+  const grid = el('div', 'card-grid');
+  for (const warehouse of WAREHOUSES) {
+    const card = el('article', 'card');
+    card.append(el('h3', '', warehouse), el('p', '', '施設情報：未取得（公式ページで確認）'), el('p', 'meta', '空き状況：未確認。更新日時と有効期限を確認してください。'));
+    grid.append(card);
+  }
+  page.append(grid, sourceCards());
+  root.replaceChildren(page);
+}
+
+function renderRoutes(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '物流ルート検索・比較'), notice(),
+    el('p', '', 'トラック、鉄道、海上、航空、複合輸送を比較します。料金・時間が取得できない場合は推測値を確定情報のように表示しません。推計値・参考値・実際の見積額を区別します。'));
+  const grid = el('div', 'card-grid');
+  for (const mode of ['トラック輸送','鉄道貨物輸送','海上輸送','航空貨物','複合輸送','共同配送・混載','帰り便・空車活用']) {
+    const card = el('article', 'card');
+    card.append(el('h3', '', mode), el('p', '', '推定輸送時間・料金：未取得'), el('p', 'meta', '実際の運行可能性、運賃、納期は保証しません。'));
+    grid.append(card);
+  }
+  page.append(grid);
+  root.replaceChildren(page);
+}
+
+function renderInfrastructure(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '港湾・空港・鉄道貨物情報'), notice(),
+    el('p', '', '運行・取扱状況は各事業者の公式情報を優先します。施設の正確な位置を公開できない場合は地域単位で表示します。'));
+  const grid = el('div', 'card-grid');
+  for (const item of ['港湾・コンテナターミナル','空港貨物ターミナル','貨物駅・コンテナ取扱駅','トラックターミナル','物流団地','フェリー輸送']) {
+    const card = el('article', 'card');
+    card.append(el('h3', '', item), el('p', '', '施設情報：未取得（公式ページで確認）'));
+    grid.append(card);
+  }
+  page.append(grid, sourceCards());
+  root.replaceChildren(page);
+}
+
+function renderDisaster(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '災害時物流情報'), notice(),
+    el('p', '', '災害時の安全な通行や施設稼働をAIが独自判断して保証しません。必ず道路管理者・自治体・事業者の公式情報を確認してください。確認済み情報のみを掲載します。'));
+  const grid = el('div', 'card-grid');
+  for (const item of ['災害関連の公式発表','交通規制・道路通行情報','港湾・空港の公式情報','物資輸送拠点','代替輸送手段']) {
+    const card = el('article', 'card');
+    card.append(el('h3', '', item), el('p', '', '情報：未取得（公式ページで確認）'));
+    grid.append(card);
+  }
+  page.append(grid, sourceCards());
+  root.replaceChildren(page);
+}
+
+function renderAi(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', 'AI物流案内'), notice(),
+    el('p', '', 'AIは輸送計画、倉庫検索、帰り便・共同配送候補、物流コスト要素、サプライチェーン課題の整理を補助します。実在しない事業者や倉庫を生成せず、空き車両、運賃、道路の安全性、危険物輸送の法的判断、契約締結を保証・実行しません。'));
+  const grid = el('div', 'card-grid');
+  for (const item of ['AI TRANSPORT PLANNER','AI WAREHOUSE FINDER','AI BACKHAUL MATCHING','AI JOINT DELIVERY ANALYZER','AI LOGISTICS COST ANALYZER','AI SUPPLY CHAIN ANALYZER','AI SAFETY CHECK ASSISTANT']) {
+    const card = el('article', 'card');
+    card.append(el('h3', '', item), el('p', '', '候補整理の初期版です。出典・更新日時・不確実性を表示します。'));
+    grid.append(card);
+  }
+  page.append(grid);
+  root.replaceChildren(page);
+}
+
 function renderSources(): void {
   const page = el('section', '');
   page.append(el('h1', '', 'データソース・更新状況'), notice(),
@@ -264,6 +346,11 @@ function route(): void {
   else if (hash.startsWith('#/regions')) renderRegions();
   else if (hash.startsWith('#/register')) renderRegister();
   else if (hash.startsWith('#/requests')) renderRequests();
+  else if (hash.startsWith('#/warehouses')) renderWarehouses();
+  else if (hash.startsWith('#/routes')) renderRoutes();
+  else if (hash.startsWith('#/infrastructure')) renderInfrastructure();
+  else if (hash.startsWith('#/disaster')) renderDisaster();
+  else if (hash.startsWith('#/ai')) renderAi();
   else if (hash.startsWith('#/sources')) renderSources();
   else if (hash.startsWith('#/about')) renderAbout();
   else renderHome();
