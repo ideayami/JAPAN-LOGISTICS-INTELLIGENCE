@@ -256,13 +256,23 @@ function renderWarehouses(): void {
   const page = el('section', '');
   page.append(el('h1', '', '倉庫・物流施設検索'), notice(),
     el('p', '', '空きスペースは常時最新とは限らないため、情報更新日時と事業者への確認が必要であることを明示します。公的データの自動取得は利用条件確認後に段階実装します。'));
+  const search = el('input', 'input');
+  search.placeholder = '施設の種類で検索（例：冷蔵）';
+  search.setAttribute('aria-label', '施設の種類で検索');
   const grid = el('div', 'card-grid');
-  for (const warehouse of WAREHOUSES) {
-    const card = el('article', 'card');
-    card.append(el('h3', '', warehouse), el('p', '', '施設情報：未取得（公式ページで確認）'), el('p', 'meta', '空き状況：未確認。更新日時と有効期限を確認してください。'));
-    grid.append(card);
-  }
-  page.append(grid, sourceCards());
+  const draw = () => {
+    grid.replaceChildren();
+    const q = search.value.trim();
+    for (const warehouse of WAREHOUSES.filter((w) => !q || w.includes(q))) {
+      const card = el('article', 'card');
+      card.append(el('h3', '', warehouse), el('p', '', '施設情報：未取得（公式ページで確認）'), el('p', 'meta', '空き状況：未確認。更新日時と有効期限を確認してください。'));
+      grid.append(card);
+    }
+    if (!grid.children.length) grid.append(el('p', '', '該当する施設の種類がありません。'));
+  };
+  search.addEventListener('input', draw);
+  draw();
+  page.append(search, grid, sourceCards());
   root.replaceChildren(page);
 }
 
@@ -319,6 +329,27 @@ function renderAi(): void {
     grid.append(card);
   }
   page.append(grid);
+  const form = el('form', 'form');
+  const input = el('input', 'input');
+  input.required = true;
+  input.placeholder = '相談内容を入力（例：東京から大阪へ冷蔵食品を送りたい）';
+  input.setAttribute('aria-label', '物流の相談内容');
+  const button = el('button', 'button', '案内文を作成'); button.type = 'submit';
+  const result = el('div', 'card');
+  result.append(el('p', '', '相談内容を入力すると、確認項目の整理と、ブラウザ版AIへ貼り付けるための指示文を作成します。運賃・空き状況・安全性は保証しません。'));
+  form.append(input, button);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const q = input.value.trim();
+    result.replaceChildren(
+      el('h3', '', '確認項目の整理（AI参考・未確認）'),
+      el('p', '', `相談内容：${q}`),
+      el('p', '', '確認すること：出発地・到着地、貨物の種類と温度帯、重量・容積、希望日時、積み下ろし条件、許認可の確認状況、更新日時と有効期限。'),
+      el('p', 'meta', '以下の指示文をブラウザ版AIに貼り付けると、候補整理の補助に使えます。実在しない事業者や空き状況を生成させないでください。'),
+      el('p', '', `次の物流相談について、確認項目と選択肢の整理だけを行ってください。実在しない事業者・倉庫・空き車両・運賃を作らないでください。相談：${q}`),
+    );
+  });
+  page.append(form, result);
   root.replaceChildren(page);
 }
 
