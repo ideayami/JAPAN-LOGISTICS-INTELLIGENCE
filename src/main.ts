@@ -76,6 +76,92 @@ function sourceCards(): HTMLElement {
   return grid;
 }
 
+
+// ===== カテゴリ解説（公式情報で確認済み、確認日2026-12-20） =====
+interface CategoryInfo { name: string; summary: string; checked: string; sourceName: string; sourceUrl: string; caution?: string }
+const CONFIRMED = '確認状態：公式情報で確認（確認日：2026-12-20）';
+function infoCard(info: CategoryInfo): HTMLElement {
+  const card = el('article', 'card');
+  const link = el('a', 'button secondary', '出典（公式ページ）を開く');
+  link.href = info.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+  card.append(el('h3', '', info.name), el('p', '', info.summary), el('p', '', `確認した内容：${info.checked}`),
+    el('p', 'meta', `出典：${info.sourceName}／${CONFIRMED}`));
+  if (info.caution) card.append(el('p', 'meta', info.caution));
+  card.append(link);
+  return card;
+}
+const MLIT_WAREHOUSE = { sourceName: '国土交通省 北陸信越運輸局「営業倉庫について」', sourceUrl: 'https://wwwtb.mlit.go.jp/hokushin/hrt54/track/eigyou.html' };
+const MLIT_OUTLINE = { sourceName: '国土交通省「総合物流施策大綱（2026年度～2030年度）」', sourceUrl: 'https://www.mlit.go.jp/report/press/content/001992928.pdf' };
+const MLIT_PARCEL = { sourceName: '国土交通省 報道発表「令和7年度 宅配便・メール便取扱実績について」', sourceUrl: 'https://www.mlit.go.jp/report/press/jidosha04_hh_000371.html' };
+const JR_FREIGHT = { sourceName: 'JR貨物（日本貨物鉄道）「国際物流」', sourceUrl: 'https://www.jrfreight.co.jp/service/transport/international.html' };
+const FDMA = { sourceName: '総務省消防庁「令和6年版 消防白書 危険物規制」', sourceUrl: 'https://www.fdma.go.jp/publication/hakusho/r6/chapter1/section2/para2/68041.html' };
+const MLIT_PORT = { sourceName: '国土交通省 四国地方整備局 港湾空港部「国際物流ターミナル」', sourceUrl: 'https://www.pa.skr.mlit.go.jp/general/policy/overview/international_terminal.html' };
+const MLIT_PORT_DOMESTIC = { sourceName: '国土交通省 四国地方整備局 港湾空港部「国内物流ターミナル」', sourceUrl: 'https://www.pa.skr.mlit.go.jp/general/policy/overview/domestic_terminal.html' };
+const MLIT_ROAD_DISASTER = { sourceName: '国土交通省「道路防災情報」', sourceUrl: 'https://www.mlit.go.jp/road/bosai/bosai.html' };
+const MLIT_DISASTER_PORTAL = { sourceName: '国土交通省 防災ポータル「交通・物流情報」', sourceUrl: 'https://www.mlit.go.jp/river/bousai/bousai-portal/helpful04/index.html' };
+const MLIT_RELIEF = { sourceName: '国土交通省「ラストマイルにおける支援物資輸送・拠点開設・運営ハンドブック（改訂版）」令和6年3月', sourceUrl: 'https://www.mlit.go.jp/seisakutokatsu/freight/content/001768883.pdf' };
+const JARTIC = { sourceName: '公益財団法人日本道路交通情報センター（JARTIC）', sourceUrl: 'https://www.jartic.or.jp/service/opendata/' };
+
+const MODE_INFO: CategoryInfo[] = [
+  { name: 'トラック輸送', summary: '道路を使って貨物を運ぶ輸送で、国内物流の中心的な手段です。', checked: '国は総合物流施策大綱で、ドライバー不足への対応として鉄道・海運へのモーダルシフトと物流効率化を推進していること', ...MLIT_OUTLINE },
+  { name: '鉄道貨物輸送', summary: '貨物列車でコンテナ等を運ぶ輸送です。駅間の鉄道輸送と、駅と荷主間のトラック集配を組み合わせて使われます。', checked: 'JR貨物が国際海上コンテナ（20/40フィート）の鉄道ダイレクト輸送や、貨物駅内の保税蔵置場での積み替えサービスを提供していること', ...JR_FREIGHT },
+  { name: '内航海運', summary: '国内の港の間で船舶により貨物を運ぶ輸送です。フェリーやRORO船でトラック・トレーラーごと運ぶ方式もあります。', checked: '総合物流施策大綱で海運による貨物輸送量の目標が示され、モーダルシフトの受け皿として輸送力増強が掲げられていること', ...MLIT_OUTLINE },
+  { name: '外航海運', summary: '海外の港との間で船舶により貨物を運ぶ国際輸送です。', checked: '国際物流ターミナルは、ばら貨物からコンテナ貨物まで多様な荷姿の外貿貨物を取り扱うターミナルであること', ...MLIT_PORT },
+  { name: '航空貨物', summary: '航空機で貨物を運ぶ輸送です。旅客機の貨物室を使うベリー貨物と、貨物専用機による輸送があります。', checked: '総合物流施策大綱で、陸・海・空の輸送モードを総動員した「新モーダルシフト」として航空機の空きスペース活用が挙げられていること', ...MLIT_OUTLINE },
+  { name: '宅配便', summary: '小口貨物を戸口まで届ける輸送サービスです。', checked: '令和7年度の宅配便取扱個数は51億6,178万個で、うちトラック運送が50億6,393万個、航空等利用運送が9,785万個であること（国土交通省発表）', ...MLIT_PARCEL },
+  { name: '路線便', summary: '決まった路線とダイヤで、複数の荷主の貨物を混載して運ぶトラック輸送です。', checked: '総合物流施策大綱で、共同配送・混載等による物流効率化が推進されていること', ...MLIT_OUTLINE },
+  { name: 'チャーター便', summary: '車両を貸し切って特定の貨物を運ぶ輸送です。', checked: '総合物流施策大綱で、輸送モードごとの役割分担に留意した輸送力の確保が掲げられていること', ...MLIT_OUTLINE, caution: '料金・空き車両は条件により変わるため、事業者への見積もり確認が必要です。' },
+  { name: '冷蔵・冷凍輸送', summary: '温度管理が必要な食品等を、冷蔵・冷凍設備のある車両や倉庫で運ぶ輸送です。', checked: '冷蔵倉庫は冷凍水産物・食肉等＋10℃以下で保管することが適当な物品を保管する倉庫で、温度帯による級区分（C級・F級等）があること', ...MLIT_WAREHOUSE },
+  { name: '危険物輸送', summary: '石油・化学薬品等、消防法上の危険物を運ぶ輸送です。量の多少を問わず、法令で定める安全基準に従う必要があります。', checked: '消防庁が、危険物の運搬は量の多少を問わず法令の安全確保基準に従って行わなければならないと示していること', ...FDMA, caution: '輸送可否はAIだけで判断せず、法令と専門事業者に確認してください。' },
+  { name: '重量物輸送', summary: '大型機械・構造物など、重く大きい貨物を専用車両等で運ぶ輸送です。', checked: '総合物流施策大綱で、輸送モードごとの役割分担に留意した輸送力増強が掲げられていること', ...MLIT_OUTLINE, caution: '通行許可や経路条件は貨物ごとに異なるため、事業者・道路管理者への確認が必要です。' },
+  { name: '精密機器輸送', summary: '振動・衝撃・温湿度に弱い機器を、梱包や車両設備で保護して運ぶ輸送です。', checked: '総合物流施策大綱で、物流の自動化・機械化と輸送品質の確保が推進されていること', ...MLIT_OUTLINE },
+  { name: '特殊貨物輸送', summary: '形状・性質が特殊で、専用の取り扱いが必要な貨物の輸送です。', checked: '倉庫業法の分類では、危険品倉庫・貯蔵槽倉庫・冷蔵倉庫など貨物の性質に応じた倉庫区分が定められていること', ...MLIT_WAREHOUSE, caution: '取り扱い可否は貨物の性質と法令により異なるため、専門事業者に確認してください。' },
+  { name: '倉庫・保管', summary: '貨物を倉庫で預かり保管するサービスです。営業倉庫は倉庫業法による登録を受けた倉庫業者が営みます。', checked: '営業倉庫は倉庫業法による登録を受けた者が他人から物品を預かり保管する倉庫で、普通倉庫・冷蔵倉庫・危険品倉庫等の分類があること', ...MLIT_WAREHOUSE },
+];
+
+const WAREHOUSE_INFO: CategoryInfo[] = [
+  { name: '一般倉庫', summary: '普通倉庫は一類・二類・三類・野積・貯蔵槽・危険品等の区分があり、一類倉庫は危険物等を除き保管物品に特に制限のない倉庫です。', checked: '営業倉庫の分類と各区分の定義', ...MLIT_WAREHOUSE },
+  { name: '冷蔵倉庫', summary: '冷凍水産物・食肉等、＋10℃以下で保管することが適当な物品を保管する倉庫です。温度帯によりC級・F級等の区分があります。', checked: '冷蔵倉庫の定義と温度帯区分', ...MLIT_WAREHOUSE },
+  { name: '冷凍倉庫', summary: '冷蔵倉庫のうち、より低い温度帯（F級：－18℃以下等）で保管する区分に当たります。', checked: '冷蔵倉庫の温度帯区分（F1級－24℃超～－18℃以下など）', ...MLIT_WAREHOUSE },
+  { name: '危険物倉庫', summary: '危険品倉庫は、石油・化学薬品等の危険物を保管する倉庫（建屋・タンク）です。', checked: '危険品倉庫の定義', ...MLIT_WAREHOUSE, caution: '保管可否は消防法等の規制により異なるため、専門事業者に確認してください。' },
+  { name: '定温倉庫', summary: '一定の温度範囲を保って保管する倉庫です。冷蔵倉庫の温度帯区分の中で、貨物に適した温度で管理されます。', checked: '冷蔵倉庫に温度帯による級区分があること', ...MLIT_WAREHOUSE },
+  { name: '自動倉庫', summary: '自動荷役機器や倉庫管理システム（WMS）・倉庫制御システム（WCS）で入出庫を自動化した倉庫です。', checked: '総合物流施策大綱で、WMS・WCS等の活用による自動荷役機器・自動倉庫の最適運用の推進が掲げられていること', ...MLIT_OUTLINE },
+  { name: '物流センター', summary: '保管・仕分け・出荷等を行う物流拠点です。陸・海・空の輸送モードの結節点となる拠点では荷役の自動化・機械化が進められています。', checked: '総合物流施策大綱における物流拠点の自動化・機械化の推進', ...MLIT_OUTLINE },
+  { name: '配送センター', summary: '貨物を仕分けて配送先へ送り出す拠点です。', checked: '総合物流施策大綱で、地域のラストマイル配送の維持・確保が掲げられていること', ...MLIT_OUTLINE },
+  { name: 'クロスドック施設', summary: '入荷した貨物を保管せず、仕分けてそのまま出荷する通過型の施設です。', checked: 'JR貨物が東京貨物ターミナル駅等で、通関機能のある保税蔵置場でのコンテナ積み替え（クロスドック）サービスを提供していること', ...JR_FREIGHT },
+  { name: 'コンテナターミナル', summary: '港湾でコンテナ貨物の積み下ろし・保管を行うターミナルです。国際物流ターミナルは外貿貨物を取り扱います。', checked: '国際物流ターミナルがばら貨物からコンテナ貨物まで多様な外貿貨物を取り扱うこと', ...MLIT_PORT },
+  { name: '貨物駅', summary: '貨物列車の発着とコンテナの積み下ろしを行う駅です。海上20フィートコンテナは全国約60の貨物駅で鉄道輸送の取扱いが可能です。', checked: 'JR貨物の海上コンテナ取扱貨物駅数と輸送サービス', ...JR_FREIGHT },
+  { name: '港湾物流施設', summary: '港湾区域で貨物の保管・荷役を行う施設です。国内物流ターミナルは内貿貨物を取り扱います。', checked: '国内物流ターミナルが複数品目の内貿貨物を取り扱うこと、複合一貫輸送の定義', ...MLIT_PORT_DOMESTIC },
+  { name: '空港貨物施設', summary: '空港で航空貨物の積み下ろし・保管・通関等を行う施設です。', checked: '総合物流施策大綱で、航空機の空きスペース活用を含む新モーダルシフトが掲げられていること', ...MLIT_OUTLINE },
+];
+
+const ROUTE_INFO: CategoryInfo[] = [
+  { name: 'トラック輸送', summary: '戸口から戸口まで直接運べるため、集配と幹線輸送の両方に使われます。', checked: '宅配便取扱個数の大半（令和7年度50億6,393万個）がトラック運送であること', ...MLIT_PARCEL, caution: '料金・所要時間は距離・貨物・日時で変わるため、ここでは確定値として表示せず事業者見積もりで確認してください。' },
+  { name: '鉄道貨物輸送', summary: 'コンテナを貨物列車で運び、駅と荷主間はトラックで集配する組み合わせが基本です。', checked: 'JR貨物のコンテナ輸送・国際一貫輸送サービスの内容', ...JR_FREIGHT, caution: '運賃・日数は区間と条件で変わるため、事業者見積もりで確認してください。' },
+  { name: '海上輸送', summary: 'フェリー・RORO船・コンテナ船等で運ぶ輸送です。長距離・大量輸送に適します。', checked: '総合物流施策大綱で海運貨物輸送量の目標と輸送力増強が示されていること', ...MLIT_OUTLINE, caution: '運航ダイヤ・料金は航路と条件で変わるため、船会社・事業者の公式情報で確認してください。' },
+  { name: '航空貨物', summary: '速達性が高い輸送です。旅客機の貨物室を使うベリー貨物も含まれます。', checked: '宅配便のうち航空等利用運送が令和7年度9,785万個であること', ...MLIT_PARCEL, caution: '料金・搭載可否は貨物と便で変わるため、事業者見積もりで確認してください。' },
+  { name: '複合輸送', summary: '船舶・鉄道・トラック等、種類の異なる2つ以上の輸送手段を、単一運送人の一元管理の下で使う運送形態です。', checked: '複合一貫輸送の定義（国土交通省）', ...MLIT_PORT_DOMESTIC },
+  { name: '共同配送・混載', summary: '複数の荷主・事業者が貨物をまとめて運び、積載効率を上げる方法です。', checked: '総合物流施策大綱で物流効率化の推進が掲げられていること', ...MLIT_OUTLINE },
+  { name: '帰り便・空車活用', summary: '往路の配送後に空で戻る車両の空きスペースを活用する輸送です。', checked: '総合物流施策大綱で、ドライバーの待ち時間削減等による物流効率化が掲げられていること', ...MLIT_OUTLINE, caution: '空き車両の有無は日時と区間で変わるため、事業者への確認が必要です。' },
+];
+
+const INFRA_INFO: CategoryInfo[] = [
+  { name: '港湾・コンテナターミナル', summary: '国際物流ターミナルは、ばら貨物からコンテナ貨物まで多様な外貿貨物を取り扱うターミナルです。船舶大型化に対応した整備が進められています。', checked: '国際物流ターミナルの役割と整備方針', ...MLIT_PORT },
+  { name: '空港貨物ターミナル', summary: '空港で航空貨物を取り扱う施設です。航空機の空きスペース活用が新モーダルシフトの一環として掲げられています。', checked: '総合物流施策大綱における航空貨物活用の方針', ...MLIT_OUTLINE },
+  { name: '貨物駅・コンテナ取扱駅', summary: 'JR貨物の貨物駅ではコンテナの積み下ろしとトラック集配の結節が行われます。海上20フィートコンテナは全国約60駅で取扱可能です。', checked: 'JR貨物の貨物駅ネットワークと取扱サービス', ...JR_FREIGHT },
+  { name: 'トラックターミナル', summary: '路線便等の貨物を集約・仕分けする拠点です。物流拠点の荷役自動化・機械化が推進されています。', checked: '総合物流施策大綱における物流拠点の自動化・機械化', ...MLIT_OUTLINE },
+  { name: '物流団地', summary: '物流施設が集積する地区です。港湾・空港と高規格アクセス道路等の連携による物流効率化が進められています。', checked: '港湾等と道路の連携強化による物流効率化の方針', sourceName: '国土交通省 港湾局', sourceUrl: 'https://www.mlit.go.jp/kowan/kowan_homepage/gyousei/kowan/kowan_02e.html' },
+  { name: 'フェリー輸送', summary: 'トラックやトレーラーごと船に載せて運ぶ輸送です。ドライバーが同乗する方法と、荷台だけを運ぶ方法があります。', checked: 'JR貨物が国際フェリー・RORO一貫輸送サービスを提供していること', ...JR_FREIGHT },
+];
+
+const DISASTER_INFO: CategoryInfo[] = [
+  { name: '災害関連の公式発表', summary: '国土交通省の防災ポータルで、交通規制等の道路交通情報や鉄道・航空の運行情報、物流会社の配送状況への入口がまとめられています。', checked: '防災ポータル「交通・物流情報」の掲載内容', ...MLIT_DISASTER_PORTAL, caution: '現在の災害状況は時点により変わるため、公式ページで最新情報を確認してください。' },
+  { name: '交通規制・道路通行情報', summary: '国土交通省の道路情報提供システムで通行止めや道路規制を確認でき、日本道路交通情報センターは高速・一般道路の情報を24時間（5分更新）提供しています。', checked: '道路防災情報ページの案内とJARTICの提供内容', ...MLIT_ROAD_DISASTER, caution: '通行可否は現地状況で変わるため、出発前に公式情報で再確認してください。' },
+  { name: '港湾・空港の公式情報', summary: '災害時の港湾・空港の状況は、国土交通省防災ポータルや各施設の公式発表で確認します。', checked: '防災ポータルに交通・物流情報の入口がまとめられていること', ...MLIT_DISASTER_PORTAL, caution: '施設の稼働状況は時点により変わるため、公式発表で確認してください。' },
+  { name: '物資輸送拠点', summary: '支援物資は、物資拠点に集めたのち各避難所等へ配送する流れが基本です。国土交通省が拠点開設・運営のハンドブックを公表しています。', checked: '支援物資輸送・拠点開設・運営ハンドブック（改訂版、令和6年3月）の内容', ...MLIT_RELIEF },
+  { name: '代替輸送手段', summary: '道路が使えない場合、鉄道・船舶・航空等への切り替えが検討されます。災害時における通行可否の情報（通れるマップ）は国土交通省が提供しています。', checked: '防災ポータルにおける「通れるマップ」等の案内', ...MLIT_DISASTER_PORTAL, caution: '安全な経路をAIが保証することはありません。公式情報で確認してください。' },
+];
+
 function renderHome(): void {
   const page = el('section', '');
   page.append(el('h1', '', '日本全国の物流事業者・倉庫・輸送能力'), notice());
@@ -142,10 +228,10 @@ function renderModes(): void {
   page.append(el('h1', '', '輸送手段検索'), notice());
   const grid = el('div', 'card-grid');
   const operators = loadOperators();
-  for (const mode of MODES) {
-    const card = el('article', 'card');
-    const count = operators.filter((o) => o.mode === mode).length;
-    card.append(el('h3', '', mode), el('p', '', `登録事業者：${count}件（このブラウザ内）`));
+  for (const info of MODE_INFO) {
+    const card = infoCard(info);
+    const count = operators.filter((o) => o.mode === info.name).length;
+    card.append(el('p', 'meta', `登録事業者：${count}件（このブラウザ内）`));
     grid.append(card);
   }
   page.append(grid);
@@ -165,7 +251,7 @@ function renderRegions(): void {
     for (const pref of PREFECTURES.filter((p) => p.includes(search.value.trim()))) {
       const card = el('article', 'card');
       const count = operators.filter((o) => o.region.includes(pref)).length;
-      card.append(el('h3', '', pref), el('p', '', `登録事業者：${count}件（このブラウザ内）／物流統計：未取得`));
+      card.append(el('h3', '', pref), el('p', '', `登録事業者：${count}件（このブラウザ内）`), el('p', 'meta', '都道府県別の公式物流統計は「実データ」ページで確認できます（出典：統計ダッシュボード）。'));
       list.append(card);
     }
     if (!list.children.length) list.append(el('p', '', '該当する都道府県がありません。'));
@@ -264,9 +350,9 @@ function renderWarehouses(): void {
   const draw = () => {
     grid.replaceChildren();
     const q = search.value.trim();
-    for (const warehouse of WAREHOUSES.filter((w) => !q || w.includes(q))) {
-      const card = el('article', 'card');
-      card.append(el('h3', '', warehouse), el('p', '', '施設情報：未取得（公式ページで確認）'), el('p', 'meta', '空き状況：未確認。更新日時と有効期限を確認してください。'));
+    for (const info of WAREHOUSE_INFO.filter((w) => !q || w.name.includes(q))) {
+      const card = infoCard(info);
+      card.append(el('p', 'meta', '個別施設の空き状況は事業者ごとに変わるため、更新日時と有効期限を事業者に確認してください。'));
       grid.append(card);
     }
     if (!grid.children.length) grid.append(el('p', '', '該当する施設の種類がありません。'));
@@ -282,10 +368,8 @@ function renderRoutes(): void {
   page.append(el('h1', '', '物流ルート検索・比較'), notice(),
     el('p', '', 'トラック、鉄道、海上、航空、複合輸送を比較します。料金・時間が取得できない場合は推測値を確定情報のように表示しません。推計値・参考値・実際の見積額を区別します。'));
   const grid = el('div', 'card-grid');
-  for (const mode of ['トラック輸送','鉄道貨物輸送','海上輸送','航空貨物','複合輸送','共同配送・混載','帰り便・空車活用']) {
-    const card = el('article', 'card');
-    card.append(el('h3', '', mode), el('p', '', '推定輸送時間・料金：未取得'), el('p', 'meta', '実際の運行可能性、運賃、納期は保証しません。'));
-    grid.append(card);
+  for (const info of ROUTE_INFO) {
+    grid.append(infoCard(info));
   }
   page.append(grid);
   root.replaceChildren(page);
@@ -296,10 +380,8 @@ function renderInfrastructure(): void {
   page.append(el('h1', '', '港湾・空港・鉄道貨物情報'), notice(),
     el('p', '', '運行・取扱状況は各事業者の公式情報を優先します。施設の正確な位置を公開できない場合は地域単位で表示します。'));
   const grid = el('div', 'card-grid');
-  for (const item of ['港湾・コンテナターミナル','空港貨物ターミナル','貨物駅・コンテナ取扱駅','トラックターミナル','物流団地','フェリー輸送']) {
-    const card = el('article', 'card');
-    card.append(el('h3', '', item), el('p', '', '施設情報：未取得（公式ページで確認）'));
-    grid.append(card);
+  for (const info of INFRA_INFO) {
+    grid.append(infoCard(info));
   }
   page.append(grid, sourceCards());
   root.replaceChildren(page);
@@ -310,10 +392,8 @@ function renderDisaster(): void {
   page.append(el('h1', '', '災害時物流情報'), notice(),
     el('p', '', '災害時の安全な通行や施設稼働をAIが独自判断して保証しません。必ず道路管理者・自治体・事業者の公式情報を確認してください。確認済み情報のみを掲載します。'));
   const grid = el('div', 'card-grid');
-  for (const item of ['災害関連の公式発表','交通規制・道路通行情報','港湾・空港の公式情報','物資輸送拠点','代替輸送手段']) {
-    const card = el('article', 'card');
-    card.append(el('h3', '', item), el('p', '', '情報：未取得（公式ページで確認）'));
-    grid.append(card);
+  for (const info of DISASTER_INFO) {
+    grid.append(infoCard(info));
   }
   page.append(grid, sourceCards());
   root.replaceChildren(page);
