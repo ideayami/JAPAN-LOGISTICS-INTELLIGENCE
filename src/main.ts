@@ -177,6 +177,7 @@ function renderHome(): void {
     ['港湾・空港・鉄道貨物', '物流インフラ情報', '#/infrastructure'],
     ['災害時物流情報', '公式発表と代替輸送の案内', '#/disaster'],
     ['AI物流案内', '輸送計画・倉庫・共同配送の候補整理', '#/ai'],
+    ['実データ', '公式統計8,355件・施設14,791件（出典・取得日付き）', '#/data'],
     ['データソース', '公的情報源と利用条件', '#/sources'],
   ];
   for (const [title, text, href] of cards) {
@@ -289,7 +290,7 @@ function renderRegister(): void {
   root.replaceChildren(page);
 }
 
-interface RequestItem { kind: string; title: string; region: string; condition: string }
+interface RequestItem { kind: string; title: string; region: string; condition: string; updatedAt?: string; expiresAt?: string }
 function renderRequests(): void {
   const page = el('section', '');
   page.append(el('h1', '', '輸送依頼・共同配送募集'), notice(),
@@ -311,7 +312,8 @@ function renderRequests(): void {
         localStorage.setItem(key, JSON.stringify(items));
         draw();
       });
-      row.append(el('span', '', `${item.kind}／${item.title}／希望地域：${item.region || '未入力'}／条件：${item.condition || '未入力'}`), del);
+      const expired = item.expiresAt ? new Date(item.expiresAt).getTime() < Date.now() : false;
+      row.append(el('span', '', `${item.kind}／${item.title}／希望地域：${item.region || '未入力'}／条件：${item.condition || '未入力'}／更新日時：${item.updatedAt ?? '未記録（要確認）'}／有効期限：${item.expiresAt ?? '未設定（要確認）'}${expired ? '／期限切れのため要確認' : ''}`), del);
       card.append(row);
     }
   };
@@ -324,11 +326,12 @@ function renderRequests(): void {
   const title = el('input', 'input'); title.required = true; title.placeholder = '募集内容';
   const region = el('input', 'input'); region.placeholder = '発地・着地・希望地域';
   const condition = el('input', 'input'); condition.placeholder = '数量・重量・納期・温度帯';
+  const expiry = el('input', 'input'); expiry.type = 'date'; expiry.required = true; expiry.setAttribute('aria-label', '有効期限');
   const add = el('button', 'button secondary', '登録'); add.type = 'submit';
-  form.append(kind, title, region, condition, add);
+  form.append(kind, title, region, condition, expiry, add);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    items.push({ kind: kind.value, title: title.value.trim(), region: region.value.trim(), condition: condition.value.trim() });
+    items.push({ kind: kind.value, title: title.value.trim(), region: region.value.trim(), condition: condition.value.trim(), updatedAt: new Date().toLocaleString('ja-JP'), expiresAt: expiry.value });
     localStorage.setItem(key, JSON.stringify(items));
     draw();
     form.reset();
@@ -454,7 +457,7 @@ function renderAbout(): void {
 
 // ===== 実データ表示（公式統計・公開データ） =====
 interface StatsFile { source: string; sourceUrl: string; license: string; retrievedAt: string; note: string; indicators: Array<{indicator:string;code:string;unit:string;years:[number,number]|null}>; rows?: Array<[string,string,number,number,string]>; parts?: string[] }
-interface FacilitiesFile { source: string; sourceUrl: string; license: string; retrievedAt: string; note: string; items?: Array<{name:string;category:string;address:string;lat:number;lon:number;website:string}>; parts?: string[] }
+interface FacilitiesFile { source: string; sourceUrl: string; license: string; retrievedAt: string; note: string; items?: Array<{name:string;category:string;address:string;lat:number;lon:number;website:string;source?:string}>; parts?: string[] }
 
 async function renderData(): Promise<void> {
   const page = el('section', '');
@@ -485,16 +488,24 @@ async function renderData(): Promise<void> {
       const q = search.value.trim();
       const rows = statsRows.filter(r => r[1] === indSel.value && r[2] === Number(yearSel.value) && (!q || r[0].includes(q)))
         .sort((a,b)=>b[3]-a[3]);
+      const prev = new Map(statsRows.filter(r => r[1] === indSel.value && r[2] === Number(yearSel.value) - 1).map(r => [r[0], r[3]]));
       const table = el('table', 'data-table');
       const head = el('tr','');
-      for (const h of ['順位','都道府県','指標','年','値']) head.append(el('th','',h));
+      for (const h of ['順位','都道府県','指標','年','値','前年との差']) head.append(el('th','',h));
       table.append(head);
       rows.forEach((r, idx) => {
         const tr = el('tr','');
-        tr.append(el('td','',String(idx+1)), el('td','',r[0]), el('td','',r[1]), el('td','',String(r[2])), el('td','',`${r[3].toLocaleString('ja-JP')} ${r[4]}`));
+        const pv = prev.get(r[0]);
+        const diff = pv === undefined ? '前年データなし' : `${r[3] - pv >= 0 ? '+' : ''}${(r[3] - pv).toLocaleString('ja-JP')} ${r[4]}`;
+        tr.append(el('td','',String(idx+1)), el('td','',r[0]), el('td','',r[1]), el('td','',String(r[2])), el('td','',`${r[3].toLocaleString('ja-JP')} ${r[4]}`), el('td','',diff));
         table.append(tr);
       });
-      tableBox.replaceChildren(el('p','meta',`${rows.length}件を表示（全${statsRows.length.toLocaleString('ja-JP')}件）`), table);
+      const csvBtn = el('button','button secondary','表示中をCSVで保存'); csvBtn.type='button';
+      csvBtn.addEventListener('click', () => {
+        const csv = ['都道府県,指標,年,値,単位,出典', ...rows.map(r => [r[0],r[1],r[2],r[3],r[4],data.source].map(v => `"${String(v).replaceAll('"','""')}"`).join(','))].join('\n');
+        const a = el('a',''); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'})); a.download='logistics-statistics.csv'; a.click(); URL.revokeObjectURL(a.href);
+      });
+      tableBox.replaceChildren(el('p','meta',`${rows.length}件を表示（全${statsRows.length.toLocaleString('ja-JP')}件）`), csvBtn, table);
     };
     indSel.addEventListener('change', () => { drawYears(); draw(); });
     yearSel.addEventListener('change', draw);
@@ -521,27 +532,51 @@ async function renderData(): Promise<void> {
     const search = el('input','input'); search.placeholder='名称・住所で検索';
     const list = el('div','card-grid');
     const count = el('p','meta','');
+    const catSummary = el('p','meta', '分類別件数：' + cats.map(c => `${c} ${facItems.filter(i=>i.category===c).length.toLocaleString('ja-JP')}件`).join('／'));
+    const compareBox = el('div','card');
+    const compared: NonNullable<FacilitiesFile['items']> = [];
+    const drawCompare = () => {
+      compareBox.replaceChildren(el('h3','','施設比較（最大4件）'));
+      if (!compared.length) { compareBox.append(el('p','meta','各施設の「比較に追加」で選ぶと、ここに比較表を表示します。空き状況・運賃は含まれないため事業者に確認してください。')); return; }
+      const table = el('table','data-table');
+      const head = el('tr',''); head.append(el('th','','項目')); compared.forEach(i=>head.append(el('th','',i.name))); table.append(head);
+      for (const [label, get] of [['分類',(i:NonNullable<FacilitiesFile['items']>[number])=>i.category],['住所',(i:NonNullable<FacilitiesFile['items']>[number])=>i.address||'未確認'],['位置',(i:NonNullable<FacilitiesFile['items']>[number])=>`${i.lat.toFixed(5)}, ${i.lon.toFixed(5)}`],['出典',(i:NonNullable<FacilitiesFile['items']>[number])=>i.source??'Wikidata']] as Array<[string,(i:NonNullable<FacilitiesFile['items']>[number])=>string]>) {
+        const tr = el('tr',''); tr.append(el('th','',label)); compared.forEach(i=>tr.append(el('td','',get(i)))); table.append(tr);
+      }
+      const clear = el('button','button secondary','比較をクリア'); clear.type='button';
+      clear.addEventListener('click',()=>{compared.length=0;drawCompare();});
+      compareBox.append(table, clear);
+    };
+    drawCompare();
+    let shown = 100;
+    const more = el('button','button secondary','さらに100件表示'); more.type='button';
     const draw = () => {
       const q = search.value.trim();
       const items = facItems.filter(i => (!catSel.value || i.category===catSel.value) && (!q || i.name.includes(q) || i.address.includes(q)));
-      count.textContent = `${items.length.toLocaleString('ja-JP')}件が該当（全${facItems.length.toLocaleString('ja-JP')}件、先頭100件を表示）`;
-      list.replaceChildren(...items.slice(0,100).map(i => {
+      count.textContent = `${items.length.toLocaleString('ja-JP')}件が該当（全${facItems.length.toLocaleString('ja-JP')}件、${Math.min(shown,items.length).toLocaleString('ja-JP')}件を表示）`;
+      more.hidden = shown >= items.length;
+      list.replaceChildren(...items.slice(0,shown).map(i => {
         const card = el('article','card');
         card.append(el('h3','',i.name), el('p','',`分類：${i.category}`),
           el('p','',`住所：${i.address || '未確認'}`),
-          el('p','meta',`位置：${i.lat.toFixed(5)}, ${i.lon.toFixed(5)}`));
+          el('p','meta',`位置：${i.lat.toFixed(5)}, ${i.lon.toFixed(5)}／出典：${i.source ?? 'Wikidata'}`));
+        const map = el('a','button secondary','地図で位置を確認'); map.href=`https://www.openstreetmap.org/?mlat=${i.lat}&mlon=${i.lon}#map=15/${i.lat}/${i.lon}`; map.target='_blank'; map.rel='noopener noreferrer'; card.append(map);
+        const cmp = el('button','button secondary','比較に追加'); cmp.type='button';
+        cmp.addEventListener('click',()=>{ if(compared.length<4 && !compared.includes(i)) compared.push(i); drawCompare(); compareBox.scrollIntoView({behavior:'smooth'}); });
+        card.append(cmp);
         if (i.website) { const a = el('a','button secondary','公式サイト'); a.href=i.website; a.target='_blank'; a.rel='noopener noreferrer'; card.append(a); }
         return card;
       }));
       if (!items.length) list.append(el('p','','該当するデータがありません。'));
     };
-    catSel.addEventListener('change', draw);
-    search.addEventListener('input', draw);
+    more.addEventListener('click',()=>{shown+=100;draw();});
+    catSel.addEventListener('change', ()=>{shown=100;draw();});
+    search.addEventListener('input', ()=>{shown=100;draw();});
     draw();
     const src = el('a','button secondary','出典を開く'); src.href=data.sourceUrl; src.target='_blank'; src.rel='noopener noreferrer';
     facBox.replaceChildren(
       el('p','meta',`出典：${data.source}／取得日：${data.retrievedAt}／利用条件：${data.license}`),
-      el('p','meta', data.note), catSel, search, count, list, src);
+      el('p','meta', data.note), catSummary, catSel, search, count, compareBox, list, more, src);
   } catch {
     facBox.replaceChildren(el('p','','施設データは未取得です。'));
   }
