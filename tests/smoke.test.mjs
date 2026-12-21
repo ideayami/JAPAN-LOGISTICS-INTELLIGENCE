@@ -15,11 +15,11 @@ test('公開サイトにGit情報がない', () => {
 });
 test('実データ件数と出典表示がある', () => {
   const stats = JSON.parse(readFileSync(new URL('../public/data/statistics.json', import.meta.url), 'utf8'));
-  assert.equal(stats.indicators.length, 14);
-  assert.equal(stats.total, 8355);
+  assert.equal(stats.indicators.length, 18);
+  assert.equal(stats.total, 11363);
   assert.match(stats.license, /PDL1\.0/);
   const fac = JSON.parse(readFileSync(new URL('../public/data/facilities.json', import.meta.url), 'utf8'));
-  assert.equal(fac.total, 14791);
+  assert.equal(fac.total, 15606);
   assert.match(fac.license, /ODbL/);
   assert.match(main, /出典：\$\{i\.source/);
 });
@@ -27,5 +27,12 @@ test('実データ比較・前年差・有効期限表示がある', () => {
   assert.match(main, /施設比較（最大4件）/);
   assert.match(main, /前年との差/);
   assert.match(main, /期限切れのため要確認/);
-  assert.match(main, /公式統計8,355件・施設14,791件/);
+  assert.match(main, /公式統計11,363件・施設15,606件/);
+});
+test('フェリーターミナルとブックマーク・CSVがある', () => {
+  assert.match(main, /ブックマークのみ表示/);
+  assert.match(main, /絞り込み結果をCSVで保存/);
+  assert.match(main, /表示分の合計/);
+  const fac = JSON.parse(readFileSync(new URL('../public/data/facilities.json', import.meta.url), 'utf8'));
+  assert.match(fac.note, /フェリーターミナル815件/);
 });

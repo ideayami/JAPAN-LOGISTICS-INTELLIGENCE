@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "AI自動開発工場：アイデアから企画・設計・開発・テスト・公開までを一元管理する自動開発プラットフォーム",
+  "description": "日本全国の物流事業者・倉庫・輸送能力を統合する物流プラットフォーム",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

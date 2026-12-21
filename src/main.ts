@@ -177,7 +177,7 @@ function renderHome(): void {
     ['港湾・空港・鉄道貨物', '物流インフラ情報', '#/infrastructure'],
     ['災害時物流情報', '公式発表と代替輸送の案内', '#/disaster'],
     ['AI物流案内', '輸送計画・倉庫・共同配送の候補整理', '#/ai'],
-    ['実データ', '公式統計8,355件・施設14,791件（出典・取得日付き）', '#/data'],
+    ['実データ', '公式統計11,363件・施設15,606件（出典・取得日付き）', '#/data'],
     ['データソース', '公的情報源と利用条件', '#/sources'],
   ];
   for (const [title, text, href] of cards) {
@@ -505,7 +505,8 @@ async function renderData(): Promise<void> {
         const csv = ['都道府県,指標,年,値,単位,出典', ...rows.map(r => [r[0],r[1],r[2],r[3],r[4],data.source].map(v => `"${String(v).replaceAll('"','""')}"`).join(','))].join('\n');
         const a = el('a',''); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'})); a.download='logistics-statistics.csv'; a.click(); URL.revokeObjectURL(a.href);
       });
-      tableBox.replaceChildren(el('p','meta',`${rows.length}件を表示（全${statsRows.length.toLocaleString('ja-JP')}件）`), csvBtn, table);
+      const totalVal = rows.reduce((sum,r)=>sum+r[3],0);
+      tableBox.replaceChildren(el('p','meta',`${rows.length}件を表示（全${statsRows.length.toLocaleString('ja-JP')}件）／表示分の合計：${totalVal.toLocaleString('ja-JP')} ${rows[0]?.[4] ?? ''}（値のない都道府県は含みません）`), csvBtn, table);
     };
     indSel.addEventListener('change', () => { drawYears(); draw(); });
     yearSel.addEventListener('change', draw);
@@ -530,6 +531,12 @@ async function renderData(): Promise<void> {
     const all = el('option','','すべての分類'); all.value=''; catSel.append(all);
     for (const c of cats) { const o = el('option','',c); o.value=c; catSel.append(o); }
     const search = el('input','input'); search.placeholder='名称・住所で検索';
+    const bookmarkKey = 'japan-logistics-intelligence:facility-bookmarks';
+    const loadBookmarks = (): string[] => { try { const v = JSON.parse(localStorage.getItem(bookmarkKey) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } };
+    const bookmarkId = (i: NonNullable<FacilitiesFile['items']>[number]) => `${i.name}|${i.lat.toFixed(5)}|${i.lon.toFixed(5)}`;
+    const onlyBookmarks = el('input',''); onlyBookmarks.type='checkbox';
+    const onlyLabel = el('label','meta','ブックマークのみ表示（このブラウザ内に保存）'); onlyLabel.prepend(onlyBookmarks);
+    const facCsvBtn = el('button','button secondary','絞り込み結果をCSVで保存'); facCsvBtn.type='button';
     const list = el('div','card-grid');
     const count = el('p','meta','');
     const catSummary = el('p','meta', '分類別件数：' + cats.map(c => `${c} ${facItems.filter(i=>i.category===c).length.toLocaleString('ja-JP')}件`).join('／'));
@@ -552,7 +559,9 @@ async function renderData(): Promise<void> {
     const more = el('button','button secondary','さらに100件表示'); more.type='button';
     const draw = () => {
       const q = search.value.trim();
-      const items = facItems.filter(i => (!catSel.value || i.category===catSel.value) && (!q || i.name.includes(q) || i.address.includes(q)));
+      const bookmarks = new Set(loadBookmarks());
+      const items = facItems.filter(i => (!catSel.value || i.category===catSel.value) && (!q || i.name.includes(q) || i.address.includes(q)) && (!onlyBookmarks.checked || bookmarks.has(bookmarkId(i))));
+      facCsvBtn.onclick = () => { const csv = ['名称,分類,住所,緯度,経度,出典,取得日', ...items.map(i => [i.name,i.category,i.address||'未確認',i.lat,i.lon,i.source ?? 'Wikidata',data.retrievedAt].map(v => `"${String(v).replaceAll('"','""')}"`).join(','))].join('\n'); const a = el('a',''); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'})); a.download='logistics-facilities.csv'; a.click(); URL.revokeObjectURL(a.href); };
       count.textContent = `${items.length.toLocaleString('ja-JP')}件が該当（全${facItems.length.toLocaleString('ja-JP')}件、${Math.min(shown,items.length).toLocaleString('ja-JP')}件を表示）`;
       more.hidden = shown >= items.length;
       list.replaceChildren(...items.slice(0,shown).map(i => {
@@ -564,6 +573,9 @@ async function renderData(): Promise<void> {
         const cmp = el('button','button secondary','比較に追加'); cmp.type='button';
         cmp.addEventListener('click',()=>{ if(compared.length<4 && !compared.includes(i)) compared.push(i); drawCompare(); compareBox.scrollIntoView({behavior:'smooth'}); });
         card.append(cmp);
+        const bm = el('button','button secondary', bookmarks.has(bookmarkId(i)) ? 'ブックマーク済み' : 'ブックマーク'); bm.type='button';
+        bm.addEventListener('click',()=>{ const cur = new Set(loadBookmarks()); const id = bookmarkId(i); if (cur.has(id)) cur.delete(id); else cur.add(id); localStorage.setItem(bookmarkKey, JSON.stringify([...cur])); draw(); });
+        card.append(bm);
         if (i.website) { const a = el('a','button secondary','公式サイト'); a.href=i.website; a.target='_blank'; a.rel='noopener noreferrer'; card.append(a); }
         return card;
       }));
@@ -571,12 +583,13 @@ async function renderData(): Promise<void> {
     };
     more.addEventListener('click',()=>{shown+=100;draw();});
     catSel.addEventListener('change', ()=>{shown=100;draw();});
+    onlyBookmarks.addEventListener('change', ()=>{shown=100;draw();});
     search.addEventListener('input', ()=>{shown=100;draw();});
     draw();
     const src = el('a','button secondary','出典を開く'); src.href=data.sourceUrl; src.target='_blank'; src.rel='noopener noreferrer';
     facBox.replaceChildren(
       el('p','meta',`出典：${data.source}／取得日：${data.retrievedAt}／利用条件：${data.license}`),
-      el('p','meta', data.note), catSummary, catSel, search, count, compareBox, list, more, src);
+      el('p','meta', data.note), catSummary, catSel, search, onlyLabel, facCsvBtn, count, compareBox, list, more, src);
   } catch {
     facBox.replaceChildren(el('p','','施設データは未取得です。'));
   }
