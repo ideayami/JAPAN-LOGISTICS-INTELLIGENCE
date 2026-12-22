@@ -298,11 +298,23 @@ function renderRequests(): void {
   const key = 'japan-logistics-intelligence:requests';
   let items: RequestItem[] = [];
   try { items = JSON.parse(localStorage.getItem(key) ?? '[]') as RequestItem[]; } catch { items = []; }
+  const filterRow = el('div', 'row');
+  const kindFilter = el('select', 'input inline-input');
+  kindFilter.setAttribute('aria-label', '募集の種類で絞り込み');
+  for (const k of ['すべての種類','輸送依頼','配送委託','倉庫利用依頼','定期輸送','スポット輸送','チャーター輸送','共同配送','空き輸送能力','帰り便','その他']) {
+    const opt = el('option', '', k); opt.value = k === 'すべての種類' ? '' : k; kindFilter.append(opt);
+  }
+  const onlyValid = el('input', ''); onlyValid.type = 'checkbox';
+  const onlyValidLabel = el('label', 'meta', '有効期限内のみ表示'); onlyValidLabel.prepend(onlyValid);
+  filterRow.append(kindFilter, onlyValidLabel);
   const card = el('div', 'card');
   const draw = () => {
     card.replaceChildren();
-    if (!items.length) card.append(el('p', '', '募集はまだありません。'));
-    for (const item of items) {
+    const visible = items.filter((item) => (!kindFilter.value || item.kind === kindFilter.value)
+      && (!onlyValid.checked || (item.expiresAt ? new Date(item.expiresAt).getTime() >= Date.now() : false)));
+    card.append(el('p', 'meta', `${visible.length}件を表示（全${items.length}件、このブラウザ内）`));
+    if (!visible.length) card.append(el('p', '', items.length ? '条件に合う募集がありません。' : '募集はまだありません。'));
+    for (const item of visible) {
       const row = el('div', 'row task-row');
       const del = el('button', 'button secondary', '削除');
       del.type = 'button';
@@ -312,11 +324,14 @@ function renderRequests(): void {
         localStorage.setItem(key, JSON.stringify(items));
         draw();
       });
-      const expired = item.expiresAt ? new Date(item.expiresAt).getTime() < Date.now() : false;
-      row.append(el('span', '', `${item.kind}／${item.title}／希望地域：${item.region || '未入力'}／条件：${item.condition || '未入力'}／更新日時：${item.updatedAt ?? '未記録（要確認）'}／有効期限：${item.expiresAt ?? '未設定（要確認）'}${expired ? '／期限切れのため要確認' : ''}`), del);
+      const remainDays = item.expiresAt ? Math.ceil((new Date(item.expiresAt).getTime() - Date.now()) / 86400000) : null;
+      const remainText = remainDays === null ? '' : remainDays < 0 ? '／期限切れのため要確認' : `／有効期限まであと${remainDays}日`;
+      row.append(el('span', '', `${item.kind}／${item.title}／希望地域：${item.region || '未入力'}／条件：${item.condition || '未入力'}／更新日時：${item.updatedAt ?? '未記録（要確認）'}／有効期限：${item.expiresAt ?? '未設定（要確認）'}${remainText}`), del);
       card.append(row);
     }
   };
+  kindFilter.addEventListener('change', draw);
+  onlyValid.addEventListener('change', draw);
   draw();
   const form = el('form', 'row');
   const kind = el('select', 'input inline-input');
@@ -336,7 +351,7 @@ function renderRequests(): void {
     draw();
     form.reset();
   });
-  page.append(card, form);
+  page.append(filterRow, card, form);
   root.replaceChildren(page);
 }
 
@@ -431,7 +446,36 @@ function renderDisaster(): void {
   for (const info of DISASTER_INFO) {
     grid.append(infoCard(info));
   }
-  page.append(grid, sourceCards());
+  page.append(grid);
+  const memo = el('section', 'card');
+  memo.append(el('h2', '', '代替輸送チェックメモの作成'),
+    el('p', 'meta', '発地・着地・貨物を入力すると、公式情報で確認すべき項目のチェックメモを作成します。通行可否・安全な経路・施設稼働はこのページでは判断・保証しません。必ず道路管理者・自治体・事業者の公式情報を確認してください。'));
+  const memoForm = el('form', 'form');
+  const mFrom = el('input', 'input'); mFrom.required = true; mFrom.placeholder = '発地（例：宮城県仙台市）'; mFrom.setAttribute('aria-label', '代替輸送の発地');
+  const mTo = el('input', 'input'); mTo.required = true; mTo.placeholder = '着地（例：岩手県盛岡市）'; mTo.setAttribute('aria-label', '代替輸送の着地');
+  const mCargo = el('input', 'input'); mCargo.placeholder = '貨物（例：飲料水・常温、パレット2枚）'; mCargo.setAttribute('aria-label', '代替輸送の貨物');
+  const mBtn = el('button', 'button', 'チェックメモを作成'); mBtn.type = 'submit';
+  const mOut = el('textarea', 'input'); mOut.rows = 11; mOut.readOnly = true;
+  mOut.placeholder = 'ここに代替輸送チェックメモが表示されます。';
+  mOut.setAttribute('aria-label', '代替輸送チェックメモ');
+  memoForm.append(mFrom, mTo, mCargo, mBtn, mOut);
+  memoForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    mOut.value = [
+      `代替輸送チェックメモ（作成日時：${new Date().toLocaleString('ja-JP')}）`,
+      `発地：${mFrom.value.trim()}／着地：${mTo.value.trim()}／貨物：${mCargo.value.trim() || '未入力'}`,
+      '□ 道路の通行止め・規制（国土交通省 道路防災情報／JARTIC）を確認した',
+      '□ 鉄道貨物・フェリー・航空貨物の公式運行情報を確認した',
+      '□ 港湾・空港・貨物駅の公式発表で取扱状況を確認した',
+      '□ 物資輸送拠点・自治体の公式案内を確認した',
+      '□ 事業者へ対応可否・料金・所要日数・見積もり有効期限を確認した',
+      '□ 危険物・温度管理が必要な貨物は専門事業者と法令を確認した（AIだけで判断しない）',
+      '※ 通行可否と安全性は公式情報と現地状況で変わります。出発前に再確認してください。',
+    ].join('\n');
+    mOut.select();
+  });
+  memo.append(memoForm);
+  page.append(memo, sourceCards());
   root.replaceChildren(page);
 }
 
@@ -615,8 +659,8 @@ async function renderData(): Promise<void> {
     };
     drawCompare();
     let shown = 100;
-    let nearbyFrom: NonNullable<FacilitiesFile['items']>[number] | null = null;
-    const distKm = (a: NonNullable<FacilitiesFile['items']>[number], b: NonNullable<FacilitiesFile['items']>[number]) => {
+    let nearbyFrom: { name: string; lat: number; lon: number } | null = null;
+    const distKm = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
       const rad = Math.PI / 180;
       const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
       const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
@@ -624,11 +668,24 @@ async function renderData(): Promise<void> {
     };
     const nearbyInfo = el('p','meta','各施設の「近い順に表示」で、その施設から直線距離が近い順に並べ替えます。直線距離は概算で、道路距離・所要時間ではありません。');
     const nearbyClear = el('button','button secondary','近い順を解除'); nearbyClear.type='button'; nearbyClear.hidden = true;
+    const geoBtn = el('button','button secondary','現在地から近い順に表示'); geoBtn.type='button';
+    const geoNote = el('p','meta','現在地はボタンを押してブラウザで許可した場合のみ、この画面での距離計算に使い、保存・送信しません。直線距離は概算です。');
+    geoBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) { geoNote.textContent = 'このブラウザでは現在地を取得できません。各施設の「近い順に表示」を使ってください。'; return; }
+      geoNote.textContent = '現在地を取得しています…（ブラウザの許可が必要です）';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { nearbyFrom = { name: '現在地', lat: pos.coords.latitude, lon: pos.coords.longitude }; shown = 100; draw(); geoNote.textContent = '現在地から直線距離が近い順に表示中です（概算。位置情報は保存・送信していません）。'; },
+        () => { geoNote.textContent = '現在地を取得できませんでした（許可されなかったか、取得に失敗しました）。各施設の「近い順に表示」を使ってください。'; },
+        { timeout: 10000 },
+      );
+    });
+    const onlyWebsite = el('input',''); onlyWebsite.type='checkbox';
+    const onlyWebsiteLabel = el('label','meta','公式サイトありのみ表示'); onlyWebsiteLabel.prepend(onlyWebsite);
     const more = el('button','button secondary','さらに100件表示'); more.type='button';
     const draw = () => {
       const q = search.value.trim();
       const bookmarks = new Set(loadBookmarks());
-      const filtered = facItems.filter(i => (!catSel.value || i.category===catSel.value) && (!q || i.name.includes(q) || i.address.includes(q)) && (!onlyBookmarks.checked || bookmarks.has(bookmarkId(i))));
+      const filtered = facItems.filter(i => (!catSel.value || i.category===catSel.value) && (!q || i.name.includes(q) || i.address.includes(q)) && (!onlyBookmarks.checked || bookmarks.has(bookmarkId(i))) && (!onlyWebsite.checked || !!i.website));
       const items = nearbyFrom ? [...filtered].sort((a,b) => distKm(nearbyFrom!, a) - distKm(nearbyFrom!, b)) : filtered;
       nearbyClear.hidden = !nearbyFrom;
       if (nearbyFrom) nearbyInfo.textContent = `「${nearbyFrom.name}」から直線距離が近い順に表示中（概算。道路距離・所要時間ではありません）。`;
@@ -644,7 +701,7 @@ async function renderData(): Promise<void> {
         const cmp = el('button','button secondary','比較に追加'); cmp.type='button';
         cmp.addEventListener('click',()=>{ if(compared.length<4 && !compared.includes(i)) compared.push(i); drawCompare(); compareBox.scrollIntoView({behavior:'smooth'}); });
         card.append(cmp);
-        if (nearbyFrom && i !== nearbyFrom) card.append(el('p','meta',`直線距離（概算）：約${distKm(nearbyFrom, i).toFixed(1)}km`));
+        if (nearbyFrom && distKm(nearbyFrom, i) > 0) card.append(el('p','meta',`直線距離（概算）：約${distKm(nearbyFrom, i).toFixed(1)}km`));
         const near = el('button','button secondary','近い順に表示'); near.type='button';
         near.addEventListener('click',()=>{ nearbyFrom = i; shown = 100; draw(); nearbyInfo.scrollIntoView({behavior:'smooth'}); });
         card.append(near);
@@ -660,12 +717,13 @@ async function renderData(): Promise<void> {
     more.addEventListener('click',()=>{shown+=100;draw();});
     catSel.addEventListener('change', ()=>{shown=100;draw();});
     onlyBookmarks.addEventListener('change', ()=>{shown=100;draw();});
+    onlyWebsite.addEventListener('change', ()=>{shown=100;draw();});
     search.addEventListener('input', ()=>{shown=100;draw();});
     draw();
     const src = el('a','button secondary','出典を開く'); src.href=data.sourceUrl; src.target='_blank'; src.rel='noopener noreferrer';
     facBox.replaceChildren(
       el('p','meta',`出典：${data.source}／取得日：${data.retrievedAt}／利用条件：${data.license}`),
-      el('p','meta', data.note), catSummary, catSel, search, onlyLabel, facCsvBtn, nearbyInfo, nearbyClear, count, compareBox, list, more, src);
+      el('p','meta', data.note), catSummary, catSel, search, onlyLabel, onlyWebsiteLabel, facCsvBtn, geoBtn, geoNote, nearbyInfo, nearbyClear, count, compareBox, list, more, src);
   } catch {
     facBox.replaceChildren(el('p','','施設データは未取得です。'));
   }
