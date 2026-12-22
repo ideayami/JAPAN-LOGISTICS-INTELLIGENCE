@@ -36,3 +36,12 @@ test('フェリーターミナルとブックマーク・CSVがある', () => {
   const fac = JSON.parse(readFileSync(new URL('../public/data/facilities.json', import.meta.url), 'utf8'));
   assert.match(fac.note, /フェリーターミナル815件/);
 });
+test('見積もり依頼文・推移グラフ・近い順表示がある', () => {
+  assert.match(main, /見積もり依頼文の作成/);
+  assert.match(main, /金額を算出・保証しません/);
+  assert.match(main, /推移：/);
+  assert.match(main, /値は補完していません/);
+  assert.match(main, /近い順に表示/);
+  assert.match(main, /直線距離（概算）/);
+  assert.match(main, /道路距離・所要時間ではありません/);
+});

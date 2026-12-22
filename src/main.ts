@@ -375,6 +375,39 @@ function renderRoutes(): void {
     grid.append(infoCard(info));
   }
   page.append(grid);
+  const est = el('section', 'card');
+  est.append(el('h2', '', '見積もり依頼文の作成'),
+    el('p', 'meta', '入力内容から事業者へ送る見積もり依頼文を作成します。料金・納期・空き状況は事業者の回答で確認してください（このページでは金額を算出・保証しません）。'));
+  const estForm = el('form', 'form');
+  const from = el('input', 'input'); from.required = true; from.placeholder = '発地（例：東京都大田区）'; from.setAttribute('aria-label', '発地');
+  const to = el('input', 'input'); to.required = true; to.placeholder = '着地（例：大阪府大阪市）'; to.setAttribute('aria-label', '着地');
+  const cargo = el('input', 'input'); cargo.required = true; cargo.placeholder = '貨物の種類（例：冷蔵食品・パレット積み）'; cargo.setAttribute('aria-label', '貨物の種類');
+  const amount = el('input', 'input'); amount.placeholder = '数量・重量・容積（例：パレット4枚・約800kg）'; amount.setAttribute('aria-label', '数量・重量・容積');
+  const temp = el('select', 'input'); temp.setAttribute('aria-label', '温度帯');
+  for (const t of ['温度帯：指定なし', '常温', '冷蔵（＋10℃以下）', '冷凍（－18℃以下）', '定温']) { const o = el('option', '', t); o.value = t; temp.append(o); }
+  const when = el('input', 'input'); when.placeholder = '希望日時・納期（例：平日午前集荷、翌日着希望）'; when.setAttribute('aria-label', '希望日時・納期');
+  const estBtn = el('button', 'button', '依頼文を作成'); estBtn.type = 'submit';
+  const estOut = el('textarea', 'input'); estOut.rows = 9; estOut.readOnly = true;
+  estOut.placeholder = 'ここに見積もり依頼文が表示されます。コピーして事業者へ送れます。';
+  estOut.setAttribute('aria-label', '見積もり依頼文');
+  estForm.append(from, to, cargo, amount, temp, when, estBtn, estOut);
+  estForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    estOut.value = [
+      '輸送の見積もりをお願いします。',
+      `発地：${from.value.trim()}`,
+      `着地：${to.value.trim()}`,
+      `貨物：${cargo.value.trim()}`,
+      `数量・重量・容積：${amount.value.trim() || '未定（相談希望）'}`,
+      `温度帯：${temp.value}`,
+      `希望日時・納期：${when.value.trim() || '未定（相談希望）'}`,
+      '確認したいこと：対応可否、料金（内訳）、集荷・配達可能日時、所要日数、積み下ろし条件、保険・補償の範囲、見積もりの有効期限。',
+      'よろしくお願いします。',
+    ].join('\n');
+    estOut.select();
+  });
+  est.append(estForm);
+  page.append(est);
   root.replaceChildren(page);
 }
 
@@ -479,6 +512,10 @@ async function renderData(): Promise<void> {
     for (const i of data.indicators) { const o = el('option', '', `${i.indicator}（${i.unit}）`); o.value = i.indicator; indSel.append(o); }
     const yearSel = el('select', 'input');
     const search = el('input', 'input'); search.placeholder = '都道府県名で絞り込み';
+    const prefSel = el('select', 'input'); prefSel.setAttribute('aria-label', '推移を見る都道府県');
+    for (const pref of PREFECTURES) { const o = el('option', '', pref); o.value = pref; prefSel.append(o); }
+    prefSel.value = '東京都';
+    const trendBox = el('div', '');
     const tableBox = el('div', '');
     const drawYears = () => {
       const years = [...new Set(statsRows.filter(r => r[1] === indSel.value).map(r => r[2]))].sort((a,b)=>b-a);
@@ -508,14 +545,36 @@ async function renderData(): Promise<void> {
       const totalVal = rows.reduce((sum,r)=>sum+r[3],0);
       tableBox.replaceChildren(el('p','meta',`${rows.length}件を表示（全${statsRows.length.toLocaleString('ja-JP')}件）／表示分の合計：${totalVal.toLocaleString('ja-JP')} ${rows[0]?.[4] ?? ''}（値のない都道府県は含みません）`), csvBtn, table);
     };
-    indSel.addEventListener('change', () => { drawYears(); draw(); });
+    const drawTrend = () => {
+      const series = statsRows.filter(r => r[1] === indSel.value && r[0] === prefSel.value).sort((a,b)=>a[2]-b[2]);
+      trendBox.replaceChildren(el('h3', '', `推移：${prefSel.value}／${indSel.value}`));
+      if (series.length < 2) { trendBox.append(el('p', 'meta', 'この組み合わせは推移表示に必要な年数分のデータがありません（未取得の年は補完しません）。')); return; }
+      const w = 640, h = 180, pad = 36;
+      const vals = series.map(r => r[3]);
+      const min = Math.min(...vals), max = Math.max(...vals);
+      const span = max - min || 1;
+      const pts = series.map((r, i) => `${(pad + (w - pad * 2) * i / (series.length - 1)).toFixed(1)},${(h - pad - (h - pad * 2) * (r[3] - min) / span).toFixed(1)}`).join(' ');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', `${prefSel.value}の${indSel.value}の推移グラフ`);
+      svg.style.width = '100%'; svg.style.maxWidth = `${w}px`; svg.style.height = 'auto';
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      line.setAttribute('points', pts); line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', '#1d4ed8'); line.setAttribute('stroke-width', '2');
+      svg.append(line);
+      const first = series[0]!, last = series[series.length - 1]!;
+      trendBox.append(svg, el('p', 'meta',
+        `${first[2]}年 ${first[3].toLocaleString('ja-JP')} ${first[4]} → ${last[2]}年 ${last[3].toLocaleString('ja-JP')} ${last[4]}（${series.length}年分、出典：${data.source}）。欠けた年は線で結んでいますが値は補完していません。`));
+    };
+    prefSel.addEventListener('change', drawTrend);
+    indSel.addEventListener('change', () => { drawYears(); draw(); drawTrend(); });
     yearSel.addEventListener('change', draw);
     search.addEventListener('input', draw);
-    drawYears(); draw();
+    drawYears(); draw(); drawTrend();
     const src = el('a','button secondary','出典を開く'); src.href = data.sourceUrl; src.target='_blank'; src.rel='noopener noreferrer';
     statsBox.replaceChildren(
       el('p','meta',`出典：${data.source}／取得日：${data.retrievedAt}／利用条件：${data.license}`),
-      el('p','meta', data.note), indSel, yearSel, search, tableBox, src);
+      el('p','meta', data.note), indSel, yearSel, search, tableBox, prefSel, trendBox, src);
   } catch {
     statsBox.replaceChildren(el('p','','公式統計データは未取得です。'));
   }
@@ -556,11 +615,23 @@ async function renderData(): Promise<void> {
     };
     drawCompare();
     let shown = 100;
+    let nearbyFrom: NonNullable<FacilitiesFile['items']>[number] | null = null;
+    const distKm = (a: NonNullable<FacilitiesFile['items']>[number], b: NonNullable<FacilitiesFile['items']>[number]) => {
+      const rad = Math.PI / 180;
+      const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+      return 6371 * 2 * Math.asin(Math.sqrt(h));
+    };
+    const nearbyInfo = el('p','meta','各施設の「近い順に表示」で、その施設から直線距離が近い順に並べ替えます。直線距離は概算で、道路距離・所要時間ではありません。');
+    const nearbyClear = el('button','button secondary','近い順を解除'); nearbyClear.type='button'; nearbyClear.hidden = true;
     const more = el('button','button secondary','さらに100件表示'); more.type='button';
     const draw = () => {
       const q = search.value.trim();
       const bookmarks = new Set(loadBookmarks());
-      const items = facItems.filter(i => (!catSel.value || i.category===catSel.value) && (!q || i.name.includes(q) || i.address.includes(q)) && (!onlyBookmarks.checked || bookmarks.has(bookmarkId(i))));
+      const filtered = facItems.filter(i => (!catSel.value || i.category===catSel.value) && (!q || i.name.includes(q) || i.address.includes(q)) && (!onlyBookmarks.checked || bookmarks.has(bookmarkId(i))));
+      const items = nearbyFrom ? [...filtered].sort((a,b) => distKm(nearbyFrom!, a) - distKm(nearbyFrom!, b)) : filtered;
+      nearbyClear.hidden = !nearbyFrom;
+      if (nearbyFrom) nearbyInfo.textContent = `「${nearbyFrom.name}」から直線距離が近い順に表示中（概算。道路距離・所要時間ではありません）。`;
       facCsvBtn.onclick = () => { const csv = ['名称,分類,住所,緯度,経度,出典,取得日', ...items.map(i => [i.name,i.category,i.address||'未確認',i.lat,i.lon,i.source ?? 'Wikidata',data.retrievedAt].map(v => `"${String(v).replaceAll('"','""')}"`).join(','))].join('\n'); const a = el('a',''); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'})); a.download='logistics-facilities.csv'; a.click(); URL.revokeObjectURL(a.href); };
       count.textContent = `${items.length.toLocaleString('ja-JP')}件が該当（全${facItems.length.toLocaleString('ja-JP')}件、${Math.min(shown,items.length).toLocaleString('ja-JP')}件を表示）`;
       more.hidden = shown >= items.length;
@@ -573,6 +644,10 @@ async function renderData(): Promise<void> {
         const cmp = el('button','button secondary','比較に追加'); cmp.type='button';
         cmp.addEventListener('click',()=>{ if(compared.length<4 && !compared.includes(i)) compared.push(i); drawCompare(); compareBox.scrollIntoView({behavior:'smooth'}); });
         card.append(cmp);
+        if (nearbyFrom && i !== nearbyFrom) card.append(el('p','meta',`直線距離（概算）：約${distKm(nearbyFrom, i).toFixed(1)}km`));
+        const near = el('button','button secondary','近い順に表示'); near.type='button';
+        near.addEventListener('click',()=>{ nearbyFrom = i; shown = 100; draw(); nearbyInfo.scrollIntoView({behavior:'smooth'}); });
+        card.append(near);
         const bm = el('button','button secondary', bookmarks.has(bookmarkId(i)) ? 'ブックマーク済み' : 'ブックマーク'); bm.type='button';
         bm.addEventListener('click',()=>{ const cur = new Set(loadBookmarks()); const id = bookmarkId(i); if (cur.has(id)) cur.delete(id); else cur.add(id); localStorage.setItem(bookmarkKey, JSON.stringify([...cur])); draw(); });
         card.append(bm);
@@ -581,6 +656,7 @@ async function renderData(): Promise<void> {
       }));
       if (!items.length) list.append(el('p','','該当するデータがありません。'));
     };
+    nearbyClear.addEventListener('click',()=>{ nearbyFrom = null; nearbyInfo.textContent = '各施設の「近い順に表示」で、その施設から直線距離が近い順に並べ替えます。直線距離は概算で、道路距離・所要時間ではありません。'; shown = 100; draw(); });
     more.addEventListener('click',()=>{shown+=100;draw();});
     catSel.addEventListener('change', ()=>{shown=100;draw();});
     onlyBookmarks.addEventListener('change', ()=>{shown=100;draw();});
@@ -589,7 +665,7 @@ async function renderData(): Promise<void> {
     const src = el('a','button secondary','出典を開く'); src.href=data.sourceUrl; src.target='_blank'; src.rel='noopener noreferrer';
     facBox.replaceChildren(
       el('p','meta',`出典：${data.source}／取得日：${data.retrievedAt}／利用条件：${data.license}`),
-      el('p','meta', data.note), catSummary, catSel, search, onlyLabel, facCsvBtn, count, compareBox, list, more, src);
+      el('p','meta', data.note), catSummary, catSel, search, onlyLabel, facCsvBtn, nearbyInfo, nearbyClear, count, compareBox, list, more, src);
   } catch {
     facBox.replaceChildren(el('p','','施設データは未取得です。'));
   }
