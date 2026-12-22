@@ -45,3 +45,12 @@ test('見積もり依頼文・推移グラフ・近い順表示がある', () =>
   assert.match(main, /直線距離（概算）/);
   assert.match(main, /道路距離・所要時間ではありません/);
 });
+test('募集フィルタ・代替輸送メモ・現在地近い順がある', () => {
+  assert.match(main, /有効期限内のみ表示/);
+  assert.match(main, /有効期限まであと/);
+  assert.match(main, /代替輸送チェックメモの作成/);
+  assert.match(main, /通行可否・安全な経路・施設稼働はこのページでは判断・保証しません/);
+  assert.match(main, /現在地から近い順に表示/);
+  assert.match(main, /位置情報は保存・送信していません/);
+  assert.match(main, /公式サイトありのみ表示/);
+});
